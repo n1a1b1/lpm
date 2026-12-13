@@ -10,7 +10,7 @@ vi.mock("./revealTerminal", () => ({
 }));
 
 import { useAppStore } from "./store/app";
-import { useTerminalTargets } from "./store/terminalTargets";
+import { listTabNames } from "./tabClose/request";
 import { answerReveal, type RevealTabRequest } from "./revealRequest";
 
 const ask = (over: Partial<RevealTabRequest>): RevealTabRequest => ({
@@ -21,27 +21,18 @@ const ask = (over: Partial<RevealTabRequest>): RevealTabRequest => ({
   ...over,
 });
 
+let stopListing: (() => void) | undefined;
+
 describe("lpm focus in the window", () => {
   beforeEach(() => {
     revealed.length = 0;
     useAppStore.setState({ detached: new Set(["side"]) });
-    useTerminalTargets.setState({ byProject: {} });
-    useTerminalTargets.getState().setProjectTargets("lpm", [
-      { id: "t1", label: "Docs", emoji: "", historyKey: "k1", agent: "claude" },
-      {
-        id: "t2",
-        label: "Builder",
-        emoji: "",
-        historyKey: "k2",
-        agent: "claude",
-      },
-      {
-        id: "t3",
-        label: "builder",
-        emoji: "",
-        historyKey: "k3",
-        agent: "codex",
-      },
+    stopListing?.();
+    stopListing = listTabNames("lpm", async () => [
+      { id: "t1", names: ["Docs", "Docs"] },
+      { id: "t2", names: ["pi", "Terminal 1"] },
+      { id: "t3", names: ["Builder", "Builder"] },
+      { id: "t4", names: ["builder", "builder"] },
     ]);
   });
 
@@ -53,23 +44,33 @@ describe("lpm focus in the window", () => {
       name: "Docs",
       window: "main",
     });
-    expect(
-      await answerReveal(ask({ tab: "docs", raise: false })),
-    ).toMatchObject({ ok: true, tab: "t1" });
+    expect(await answerReveal(ask({ tab: "docs", raise: false }))).toMatchObject({ ok: true, tab: "t1" });
     expect(revealed).toEqual([
       ["lpm", "t1", true],
       ["lpm", "t1", false],
     ]);
   });
 
+  it("knows a tab by its strip name, as lpm close does", async () => {
+    expect(await answerReveal(ask({ tab: "PI" }))).toMatchObject({
+      ok: true,
+      tab: "t2",
+      name: "pi",
+    });
+    expect(await answerReveal(ask({ tab: "Terminal 1" }))).toMatchObject({
+      ok: true,
+      tab: "t2",
+    });
+  });
+
   it("lists the tabs a name could be", async () => {
-    const answer = await answerReveal(ask({ tab: "Builder" }));
+    const answer = await answerReveal(ask({ tab: "BUILDER" }));
     expect(answer).toEqual({
       ok: false,
       result: "ambiguous",
       tabs: [
-        { tab: "t2", name: "Builder" },
-        { tab: "t3", name: "builder" },
+        { tab: "t3", name: "Builder" },
+        { tab: "t4", name: "builder" },
       ],
     });
     expect(revealed).toEqual([]);
@@ -91,9 +92,7 @@ describe("lpm focus in the window", () => {
   });
 
   it("shows a live tab its window doesn't list here by its id", async () => {
-    expect(
-      await answerReveal(ask({ project: "side", tab: "s-1", live: true })),
-    ).toMatchObject({
+    expect(await answerReveal(ask({ project: "side", tab: "s-1", live: true }))).toMatchObject({
       ok: true,
       tab: "s-1",
       window: "own",
