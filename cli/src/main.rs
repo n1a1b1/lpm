@@ -20,6 +20,7 @@ mod cp;
 #[allow(dead_code)]
 mod copyports;
 mod exec;
+mod focus;
 mod generate;
 mod duplicate;
 mod error;
@@ -425,6 +426,18 @@ or type one yourself."
     Mobile {
         #[command(subcommand)]
         command: mobile::Command,
+    },
+    /// Bring the app forward on an agent's tab: the one waiting longest for you,
+    /// else one in error, else the latest (via the running app).
+    Focus {
+        /// Limit to one project; omit to look across every project.
+        name: Option<String>,
+        /// The tab id, as `lpm status` prints it; omit to pick the one that needs you.
+        #[arg(long)]
+        pane: Option<String>,
+        /// Emit a machine-readable JSON object.
+        #[arg(long)]
+        json: bool,
     },
     /// Clear an agent-status key on a project (via the running app).
     ClearStatus {
@@ -858,6 +871,9 @@ fn main() -> ExitCode {
         } => signin::run(&ctx, &url, reason.as_deref(), project.as_deref(), json),
         Commands::Generate { command } => generate::run(&ctx, command),
         Commands::Mobile { command } => mobile::run(&ctx, command),
+        Commands::Focus { name, pane, json } => {
+            focus::run(&ctx, name.as_deref(), pane.as_deref(), json)
+        }
         Commands::ClearStatus { key, project } => {
             setstatus::run_clear(&ctx, &key, project.as_deref())
         }

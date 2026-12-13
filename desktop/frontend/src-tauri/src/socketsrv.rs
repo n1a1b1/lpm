@@ -321,6 +321,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "mark_all_jobs_seen" => crate::jobsocket::cmd_mark_all_jobs_seen(app),
         "test_job_check" => crate::jobsocket::cmd_test_job_check(args),
         "open_job" => crate::jobopen::cmd_open_job(args, app),
+        "reveal_terminal" => crate::terminalreveal::cmd_reveal_terminal(args, app),
         "peer_pair" => cmd_peer_pair(args, app),
         "peer_state" => cmd_peer_state(app),
         "list_ports" => crate::portsall::cmd_list_ports(args, app),
@@ -1786,6 +1787,7 @@ mod tests {
             "save_job",
             "delete_job",
             "open_job",
+            "reveal_terminal",
             // Pairing from the socket a remote host reaches would let that host
             // hand itself, or a phone it owns, a way in.
             "peer_pair",
