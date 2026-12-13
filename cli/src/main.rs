@@ -435,6 +435,9 @@ or type one yourself."
         /// The tab id, as `lpm status` prints it; omit to pick the one that needs you.
         #[arg(long)]
         pane: Option<String>,
+        /// Switch the tab without bringing the window forward or taking focus.
+        #[arg(long)]
+        no_raise: bool,
         /// Emit a machine-readable JSON object.
         #[arg(long)]
         json: bool,
@@ -871,9 +874,12 @@ fn main() -> ExitCode {
         } => signin::run(&ctx, &url, reason.as_deref(), project.as_deref(), json),
         Commands::Generate { command } => generate::run(&ctx, command),
         Commands::Mobile { command } => mobile::run(&ctx, command),
-        Commands::Focus { name, pane, json } => {
-            focus::run(&ctx, name.as_deref(), pane.as_deref(), json)
-        }
+        Commands::Focus {
+            name,
+            pane,
+            no_raise,
+            json,
+        } => focus::run(&ctx, name.as_deref(), pane.as_deref(), no_raise, json),
         Commands::ClearStatus { key, project } => {
             setstatus::run_clear(&ctx, &key, project.as_deref())
         }

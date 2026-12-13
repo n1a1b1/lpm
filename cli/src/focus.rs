@@ -1,7 +1,8 @@
-//! `lpm focus [project] [--pane ID]` — bring the app forward on an agent's tab,
-//! as the phone's Show on <computer> does. With no `--pane` it picks the tab that
+//! `lpm focus [project] [--pane ID] [--no-raise]` — bring the app forward on an
+//! agent's tab, as the phone's Show on <computer> does. With no `--pane` it picks the tab that
 //! most needs you: the longest-Waiting agent, else one in Error, else the most
 //! recent status. With no project it looks across every project.
+//! `--no-raise` switches the tab without showing or focusing the window.
 
 use crate::config::{self, Ctx};
 use crate::control;
@@ -15,6 +16,7 @@ pub fn run(
     ctx: &Ctx,
     project: Option<&str>,
     pane: Option<&str>,
+    no_raise: bool,
     as_json: bool,
 ) -> Result<(), RunError> {
     control::require_app(ctx)?;
@@ -53,16 +55,23 @@ pub fn run(
     ensure_ok(request_value(
         ctx,
         &format!(
-            "reveal_terminal {} {}",
+            "reveal_terminal {} {}{}",
             quote_arg(&project),
-            quote_arg(&pane)
+            quote_arg(&pane),
+            if no_raise { " --no-raise" } else { "" }
         ),
     )?)?;
+    let (action, verb) = if no_raise {
+        ("switched", "switched to")
+    } else {
+        ("focused", "focused")
+    };
     if as_json {
-        print_json(&json!({ "ok": true, "project": project, "pane": pane, "action": "focused" }));
+        print_json(&json!({ "ok": true, "project": project, "pane": pane, "action": action }));
     } else {
         println!(
-            "focused {} [{}]",
+            "{} {} [{}]",
+            verb,
             config::status_group_label(&project),
             pane
         );
