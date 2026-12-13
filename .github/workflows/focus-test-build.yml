@@ -7,6 +7,9 @@ on:
     branches: ["test/lpm-focus-build"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-2025
@@ -73,3 +76,13 @@ jobs:
           name: lpm-focus-test-windows
           path: out/
           retention-days: 14
+
+      - name: Publish test installer as a pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete lpm-focus-test --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create lpm-focus-test out/lpm-focus-test-setup.exe -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "lpm focus test build" \
+            --notes "Test-only build of the lpm focus change. Not an official lpm release."
