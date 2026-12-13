@@ -1,0 +1,96 @@
+# Test-only (fork): builds the Windows installer with `lpm focus` so it can be
+# tried before opening the upstream PR. Not part of the PR.
+name: Focus test build (Windows)
+
+on:
+  push:
+    branches: ["test/lpm-focus-v2"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      - name: Use Strawberry Perl for OpenSSL
+        run: |
+          $perl = 'C:\Strawberry\perl\bin\perl.exe'
+          if (Test-Path $perl) { "OPENSSL_SRC_PERL=$perl" >> $env:GITHUB_ENV }
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tailnet/go.mod
+          cache-dependency-path: |
+            tailnet/go.mod
+            tailnet/go.sum
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            desktop/frontend/src-tauri
+            cli
+
+      - name: Install dependencies
+        working-directory: desktop/frontend
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Build installer
+        working-directory: desktop/frontend
+        env:
+          LPM_VERSION: "0.7.89"
+          LPM_CLI_TARGET: x86_64-pc-windows-msvc
+        shell: bash
+        run: npx tauri build --config '{"version":"0.7.89"}'
+
+      - name: Test CLI (full suite)
+        working-directory: cli
+        run: cargo test
+
+      - name: Test desktop backend (full suite)
+        working-directory: desktop/frontend/src-tauri
+        run: cargo test --lib
+
+      - name: Test frontend (full suite)
+        working-directory: desktop/frontend
+        run: npm test
+
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir out
+          cp desktop/frontend/src-tauri/target/release/bundle/nsis/*-setup.exe out/lpm-focus-test-2-setup.exe
+          ls -l out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lpm-focus-test-2-windows
+          path: out/
+          retention-days: 14
+
+      - name: Publish test installer as a pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete lpm-focus-test-2 --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create lpm-focus-test-2 out/lpm-focus-test-2-setup.exe -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "lpm focus test build" \
+            --notes "Test-only build of the lpm focus change. Not an official lpm release."
