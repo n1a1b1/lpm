@@ -1,0 +1,149 @@
+# Fork only (n1a1b1/lpm): until upstream merges `lpm focus`, build every new
+# upstream release with it applied. Runs on a schedule and when the PC's lpm
+# automation asks (workflow_dispatch). Stops by itself once upstream has
+# `lpm focus`. Releases are tagged `fork-vX.Y.Z` (never `v*`, so release.yml
+# never runs here). Not part of any PR.
+name: Fork sync + build (lpm focus)
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if this upstream version was already built"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-sync-build
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: https://github.com/gug007/lpm
+  FEATURE_BRANCH: port/lpm-focus
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+      tag: ${{ steps.decide.outputs.tag }}
+      version: ${{ steps.decide.outputs.version }}
+    steps:
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          tag=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | sed 's#.*refs/tags/##' | sort -V | tail -1)
+          version=${tag#v}
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Latest upstream release: $tag"
+          git clone -q --depth 1 --branch "$tag" "$UPSTREAM" up
+          if [ -f up/cli/src/focus.rs ]; then
+            echo "Upstream $tag already has lpm focus: nothing to do, the fork build is no longer needed."
+            echo "build=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$FORCE" != "true" ] && gh release view "fork-$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "fork-$tag already built."
+            echo "build=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 150
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: gug007/lpm
+          ref: ${{ needs.check.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Apply lpm focus on top of ${{ needs.check.outputs.tag }}
+        shell: bash
+        run: |
+          git config user.name "fork-sync"
+          git config user.email "fork-sync@users.noreply.github.com"
+          git fetch -q "https://github.com/$GITHUB_REPOSITORY" "$FEATURE_BRANCH:feature" "main:forkmain"
+          git fetch -q "$UPSTREAM" main:upmain
+          commits=$(git rev-list --reverse upmain..feature)
+          echo "Applying: $commits"
+          git cherry-pick $commits
+
+      - name: Use Strawberry Perl for OpenSSL
+        run: |
+          $perl = 'C:\Strawberry\perl\bin\perl.exe'
+          if (Test-Path $perl) { "OPENSSL_SRC_PERL=$perl" >> $env:GITHUB_ENV }
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tailnet/go.mod
+          cache-dependency-path: |
+            tailnet/go.mod
+            tailnet/go.sum
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            desktop/frontend/src-tauri
+            cli
+
+      - name: Install dependencies
+        working-directory: desktop/frontend
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Build installer
+        working-directory: desktop/frontend
+        env:
+          LPM_VERSION: ${{ needs.check.outputs.version }}
+          LPM_CLI_TARGET: x86_64-pc-windows-msvc
+        shell: bash
+        run: npx tauri build --config "{\"version\":\"$LPM_VERSION\"}"
+
+      - name: Test CLI (full suite)
+        working-directory: cli
+        run: cargo test
+
+      - name: Test desktop backend (full suite)
+        working-directory: desktop/frontend/src-tauri
+        run: cargo test --lib
+
+      - name: Test frontend (full suite)
+        working-directory: desktop/frontend
+        run: npm test
+
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          mkdir out
+          cp desktop/frontend/src-tauri/target/release/bundle/nsis/*-setup.exe out/lpm-fork-setup.exe
+          gh release delete "fork-$TAG" --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create "fork-$TAG" out/lpm-fork-setup.exe -R "$GITHUB_REPOSITORY" \
+            --target main --latest \
+            --title "lpm $TAG + lpm focus (fork build)" \
+            --notes "Upstream $TAG with lpm focus (gug007/lpm#198) applied. Full test suites passed. Not an official lpm release."
