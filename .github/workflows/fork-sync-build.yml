@@ -1,13 +1,11 @@
 # Fork only (n1a1b1/lpm): until upstream merges `lpm focus`, build every new
-# upstream release with it applied. Runs on a schedule and when the PC's lpm
-# automation asks (workflow_dispatch). Stops by itself once upstream has
+# upstream release with it applied. Runs only when the PC's lpm automation
+# starts it (workflow_dispatch) after a new upstream release. Stops by itself once upstream has
 # `lpm focus`. Releases are tagged `fork-vX.Y.Z` (never `v*`, so release.yml
 # never runs here). Not part of any PR.
 name: Fork sync + build (lpm focus)
 
 on:
-  schedule:
-    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       force:
