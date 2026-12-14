@@ -1,9 +1,9 @@
-# Fork only (n1a1b1/lpm): until upstream merges `lpm focus`, build every new
+# Fork only (n1a1b1/lpm): until upstream merges `lpm send`, build every new
 # upstream release with it applied. Runs only when the PC's lpm automation
 # starts it (workflow_dispatch) after a new upstream release. Stops by itself once upstream has
-# `lpm focus`. Releases are tagged `fork-vX.Y.Z` (never `v*`, so release.yml
+# `lpm send` (or for good if it is declined). Releases are tagged `fork-vX.Y.Z` (never `v*`, so release.yml
 # never runs here). Not part of any PR.
-name: Fork sync + build (lpm focus)
+name: Fork sync + build (lpm send)
 
 on:
   workflow_dispatch:
@@ -22,7 +22,7 @@ concurrency:
 
 env:
   UPSTREAM: https://github.com/gug007/lpm
-  FEATURE_BRANCH: port/lpm-focus
+  FEATURE_BRANCH: port/lpm-send
 
 jobs:
   check:
@@ -44,8 +44,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Latest upstream release: $tag"
           git clone -q --depth 1 --branch "$tag" "$UPSTREAM" up
-          if [ -f up/cli/src/focus.rs ]; then
-            echo "Upstream $tag already has lpm focus: nothing to do, the fork build is no longer needed."
+          if [ -f up/cli/src/send.rs ]; then
+            echo "Upstream $tag already has lpm send: nothing to do, the fork build is no longer needed."
             echo "build=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ "$FORCE" != "true" ] && gh release view "fork-$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -71,7 +71,7 @@ jobs:
           ref: ${{ needs.check.outputs.tag }}
           fetch-depth: 0
 
-      - name: Apply lpm focus on top of ${{ needs.check.outputs.tag }}
+      - name: Apply lpm send on top of ${{ needs.check.outputs.tag }}
         shell: bash
         run: |
           git config user.name "fork-sync"
@@ -143,5 +143,5 @@ jobs:
           gh release delete "fork-$TAG" --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
           gh release create "fork-$TAG" out/lpm-fork-setup.exe -R "$GITHUB_REPOSITORY" \
             --target main --latest \
-            --title "lpm $TAG + lpm focus (fork build)" \
-            --notes "Upstream $TAG with lpm focus (gug007/lpm#198) applied. Full test suites passed. Not an official lpm release."
+            --title "lpm $TAG + lpm send (fork build)" \
+            --notes "Upstream $TAG with lpm send applied. Full test suites passed. Not an official lpm release."
