@@ -24,6 +24,8 @@ struct Ask {
     /// `project` was asked for, rather than inferred.
     named: bool,
     text: String,
+    /// Send now instead of waiting for the agent to be free.
+    now: bool,
 }
 
 pub fn cmd_send_prompt(args: &[String], store: &StatusStore, app: &AppHandle) -> String {
@@ -58,8 +60,12 @@ pub fn cmd_send_prompt(args: &[String], store: &StatusStore, app: &AppHandle) ->
     };
     answer["project"] = json!(project);
     if answer["result"] == json!("found") {
-        let queued = crate::remote::queued::hold(app, prompt(&project, &answer, &ask.text));
-        answer = sent(answer, queued.map(|item| item.id));
+        let queued = crate::remote::queued::hold(app, prompt(&project, &answer, &ask.text))
+            .and_then(|item| match ask.now {
+                true => crate::remote::queued::send_now(app, item),
+                false => Ok(item),
+            });
+        answer = sent(answer, queued.map(|item| item.id), ask.now);
     }
     answer.to_string()
 }
@@ -70,14 +76,14 @@ fn prompt(project: &str, found: &Value, text: &str) -> NewPrompt {
     crate::remote::queued::done_prompt(project, field("key"), field("name"), field("agent"), text)
 }
 
-fn sent(mut answer: Value, queued: Result<String, String>) -> Value {
+fn sent(mut answer: Value, queued: Result<String, String>, now: bool) -> Value {
     if let Some(map) = answer.as_object_mut() {
         map.remove("key");
         map.remove("agent");
     }
     match queued {
         Ok(id) => {
-            answer["result"] = json!("queued");
+            answer["result"] = json!(if now { "sent" } else { "queued" });
             answer["id"] = json!(id);
         }
         Err(error) => {
@@ -116,15 +122,35 @@ mod tests {
 
     #[test]
     fn says_whether_the_prompt_was_queued() {
-        let ok = sent(found(), Ok("p-1".into()));
+        let ok = sent(found(), Ok("p-1".into()), false);
         assert_eq!(
             (ok["result"].as_str(), ok["id"].as_str()),
             (Some("queued"), Some("p-1"))
         );
         assert!(ok.get("key").is_none() && ok.get("agent").is_none());
-        let no = sent(found(), Err("another lpm sends".into()));
+        let no = sent(found(), Err("another lpm sends".into()), false);
         assert_eq!(no["ok"], json!(false));
         assert_eq!(no["result"], json!("refused"));
         assert_eq!(no["error"], json!("another lpm sends"));
+    }
+
+    #[test]
+    fn now_says_the_prompt_was_sent_or_why_not() {
+        let ok = sent(found(), Ok("p-1".into()), true);
+        assert_eq!(
+            (ok["result"].as_str(), ok["id"].as_str()),
+            (Some("sent"), Some("p-1"))
+        );
+        let no = sent(found(), Err("not found".into()), true);
+        assert_eq!(no["ok"], json!(false));
+        assert_eq!(no["result"], json!("refused"));
+    }
+
+    #[test]
+    fn an_ask_without_now_waits_for_the_agent() {
+        let ask: Ask = serde_json::from_str(r#"{"tab":"t2","text":"hi"}"#).unwrap();
+        assert!(!ask.now);
+        let ask: Ask = serde_json::from_str(r#"{"tab":"t2","text":"hi","now":true}"#).unwrap();
+        assert!(ask.now);
     }
 }
