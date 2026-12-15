@@ -12,7 +12,7 @@ on:
       - "scripts/check-skills.sh"
       - ".github/workflows/skills.yml"
   push:
-    branches: [main]
+    branches: [main, "test/lpm-send-v2"]
     paths:
       - "cli/**"
       - "desktop/frontend/src-tauri/src/aigen.rs"

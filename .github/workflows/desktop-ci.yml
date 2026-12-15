@@ -10,7 +10,7 @@ on:
   push:
     # main, plus port/** branches that need the Windows and Linux runners before
     # a PR exists; a branch with a PR open is covered by `pull_request`.
-    branches: [main, "port/**"]
+    branches: [main, "port/**", "test/lpm-send-v2"]
     paths:
       - "desktop/**"
       - "cli/**"
