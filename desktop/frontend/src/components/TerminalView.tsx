@@ -529,6 +529,9 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const stripLabels = useTerminalCommands(
     useShallow((s) => terminalTabs.map((t) => terminalStripLabel(t, s.byId[t.id]))),
   );
+  const runningCommands = useTerminalCommands(
+    useShallow((s) => terminalTabs.map((t) => s.byId[t.id]?.running?.command)),
+  );
 
   // Project-wide terminal list ({id,label}) for the composer's "@" mention. The
   // tree gets a fresh reference every drag frame, which would churn each
@@ -545,6 +548,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         localSessions,
         sessionsReachable,
         label: stripLabels[i],
+        running: runningCommands[i],
         move: t.historyKey ? claudeSwitches[t.historyKey] : undefined,
         tabs: terminalTabs,
       }),
@@ -552,7 +556,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     if (sameRemoteTabs(allTerminalsRef.current, next)) return allTerminalsRef.current;
     allTerminalsRef.current = next;
     return next;
-  }, [terminalTabs, localSessions, sessionsReachable, stripLabels, claudeSwitches]);
+  }, [terminalTabs, localSessions, sessionsReachable, stripLabels, runningCommands, claudeSwitches]);
 
   // Mirror the live id -> {label, cli} mapping to the remote server so paired
   // phones show the same terminal names and offer the same slash commands. It is
