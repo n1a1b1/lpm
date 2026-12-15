@@ -5,7 +5,7 @@ import { canForkSession, forkedFromOf } from "./forkSession";
 import { followsAgentTitle, terminalDisplayLabel, type TerminalInstance } from "./paneTree";
 import { peerSlugOf } from "./peer/markers";
 import type { ClaudeSwitch } from "./store/claudeSwitches";
-import { tabAgent } from "./tabAgent";
+import { tabAgentName } from "./forkAgents";
 
 // One terminal tab as phones and paired Macs see it. `cli` is the agent it runs
 // (tabAgent.ts; empty for plain shells). `agentSession` is the conversation
@@ -44,12 +44,15 @@ export function remoteTabOf(
     localSessions,
     sessionsReachable,
     label,
+    running,
     move,
     tabs = [],
   }: {
     localSessions: boolean;
     sessionsReachable: boolean;
     label?: string;
+    /** The command the tab's shell reports running, which names a fork-only agent. */
+    running?: string;
     move?: ClaudeSwitch;
     /** The project's other tabs, which its forks are among. */
     tabs?: TerminalInstance[];
@@ -63,7 +66,7 @@ export function remoteTabOf(
     id: t.id,
     // The strip's name, which a running command can stand in for.
     label: label ?? terminalDisplayLabel(t),
-    cli: tabAgent(t) ?? "",
+    cli: tabAgentName(t, running),
     pinned: t.pinned === true,
     emoji: t.emoji ?? "",
     // Same fallback the composer uses: an older persisted tree can carry a tab
