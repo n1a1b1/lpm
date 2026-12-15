@@ -16,6 +16,7 @@ pub struct Args<'a> {
     pub tab: &'a str,
     pub text: &'a str,
     pub project: Option<&'a str>,
+    pub now: bool,
     pub json: bool,
 }
 
@@ -43,6 +44,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
         "project": project,
         "named": args.project.is_some(),
         "text": args.text,
+        "now": args.now,
     });
     let line = format!(
         "send_prompt --request-hex={}",
@@ -55,9 +57,14 @@ pub fn run(ctx: &Ctx, args: &Args) -> Result<(), RunError> {
             print_json(&reply);
         } else {
             println!(
-                "sent to {:?} in {} (it goes in when the agent is free)",
+                "sent to {:?} in {} ({})",
                 said.name,
-                config::status_group_label(&said.project)
+                config::status_group_label(&said.project),
+                if args.now {
+                    "sent now"
+                } else {
+                    "it goes in when the agent is free"
+                }
             );
         }
         return Ok(());
