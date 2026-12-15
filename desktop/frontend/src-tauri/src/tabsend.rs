@@ -24,6 +24,8 @@ struct Ask {
     /// `project` was asked for, rather than inferred.
     named: bool,
     text: String,
+    /// Send now instead of waiting for the agent to be free.
+    now: bool,
 }
 
 pub fn cmd_send_prompt(args: &[String], store: &StatusStore, app: &AppHandle) -> String {
@@ -58,7 +60,11 @@ pub fn cmd_send_prompt(args: &[String], store: &StatusStore, app: &AppHandle) ->
     };
     answer["project"] = json!(project);
     if answer["result"] == json!("found") {
-        let queued = crate::remote::queued::hold(app, prompt(&project, &answer, &ask.text));
+        let queued = crate::remote::queued::hold(app, prompt(&project, &answer, &ask.text))
+            .and_then(|item| match ask.now {
+                true => crate::remote::queued::send_now(app, item),
+                false => Ok(item),
+            });
         answer = sent(answer, queued.map(|item| item.id));
     }
     answer.to_string()
