@@ -93,6 +93,16 @@ pub(crate) fn hold(app: &AppHandle, prompt: NewPrompt) -> Result<ScheduledPrompt
     send_later::send_later_add(app.clone(), app.state::<Arc<SendLaterStore>>(), prompt)
 }
 
+/// Sends a held prompt now, as the tray's "Send now" does (`lpm send --now`).
+pub(crate) fn send_now(app: &AppHandle, item: ScheduledPrompt) -> Result<ScheduledPrompt, String> {
+    send_later::send_later_send_now(
+        app.clone(),
+        app.state::<Arc<SendLaterStore>>(),
+        item.id.clone(),
+    )?;
+    Ok(item)
+}
+
 /// The reply to every verb: the whole list, and the error when it was refused.
 /// A prompt that couldn't be queued comes back with its tab, to go back in
 /// that tab's input.
