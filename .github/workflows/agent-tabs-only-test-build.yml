@@ -64,12 +64,12 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          cp desktop/frontend/src-tauri/target/release/bundle/nsis/*-setup.exe out/lpm-agent-tabs-only-test-1-setup.exe
+          cp desktop/frontend/src-tauri/target/release/bundle/nsis/*-setup.exe out/lpm-agent-tabs-only-test-2-setup.exe
           ls -l out
 
       - uses: actions/upload-artifact@v7
         with:
-          name: lpm-agent-tabs-only-test-1-windows
+          name: lpm-agent-tabs-only-test-2-windows
           path: out/
           retention-days: 14
 
@@ -78,8 +78,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete lpm-agent-tabs-only-test-1 --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
-          gh release create lpm-agent-tabs-only-test-1 out/lpm-agent-tabs-only-test-1-setup.exe -R "$GITHUB_REPOSITORY" \
+          gh release delete lpm-agent-tabs-only-test-2 --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create lpm-agent-tabs-only-test-2 out/lpm-agent-tabs-only-test-2-setup.exe -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "lpm agent tabs test build" \
             --notes "Test-only build of the lpm send change. Not an official lpm release."
 

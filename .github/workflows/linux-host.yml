@@ -14,7 +14,7 @@ on:
     # main only. A branch with a PR open is already covered by `pull_request`
     # below, and matching both meant every commit on such a branch paid for two
     # identical runs — 15 of 20 commits were built twice the day this was noticed.
-    branches: [main]
+    branches: [main, "test/agent-tabs-only"]
     paths:
       - "desktop/frontend/src-tauri/**"
       - "cli/**"

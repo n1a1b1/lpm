@@ -12,7 +12,7 @@ on:
       - "scripts/check-skills.sh"
       - ".github/workflows/skills.yml"
   push:
-    branches: [main]
+    branches: [main, "test/agent-tabs-only"]
     paths:
       - "cli/**"
       - "desktop/frontend/src-tauri/src/aigen.rs"
