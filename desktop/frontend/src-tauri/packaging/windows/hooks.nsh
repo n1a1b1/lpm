@@ -122,8 +122,7 @@ FunctionEnd
   !insertmacro LPM_APP_PROCESSES 1
 !macroend
 
-!macroundef CheckIfAppIsRunning
-!macro CheckIfAppIsRunning executablePath productName
+!macro LPM_OLD_CheckIfAppIsRunning executablePath productName
   nsis_tauri_utils::StrReplace "$(appRunning)" "{{product_name}}" "${productName}"
   Pop $R1
   nsis_tauri_utils::StrReplace "$(appRunningOkKill)" "{{product_name}}" "${productName}"
