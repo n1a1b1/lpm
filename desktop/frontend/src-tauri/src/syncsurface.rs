@@ -154,11 +154,13 @@ const GLOBAL_DIRS: &[GlobalDir] = &[
 /// and whether this machine sends crash reports (crashreport.rs) and its daily
 /// ping (dailyping.rs) — consent is given per machine. So is what it may delete
 /// by itself (disk/auto.rs).
-pub(crate) const PER_MACHINE_KEYS: [&str; 14] = [
+pub(crate) const PER_MACHINE_KEYS: [&str; 16] = [
     "windowWidth",
     "windowHeight",
     "windowX",
     "windowY",
+    "windowScale",
+    "windowMaximized",
     "sidebarWidth",
     "sidebarOrder",
     "pinnedProjects",
@@ -332,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn per_machine_keys_are_old_six_plus_detached_windows_pins_both_orders_archive_consents_and_cleanup(
+    fn per_machine_keys_are_the_window_and_sidebar_plus_detached_windows_pins_both_orders_archive_consents_and_cleanup(
     ) {
         assert_eq!(
             PER_MACHINE_KEYS,
@@ -341,6 +343,8 @@ mod tests {
                 "windowHeight",
                 "windowX",
                 "windowY",
+                "windowScale",
+                "windowMaximized",
                 "sidebarWidth",
                 "sidebarOrder",
                 "pinnedProjects",
