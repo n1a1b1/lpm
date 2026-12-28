@@ -767,6 +767,7 @@ mod weekly_recap_git;
 mod wincred;
 #[cfg(all(feature = "desktop", any(target_os = "linux", windows, test)))]
 mod windowcheck;
+mod windowplace;
 mod windowready;
 #[cfg(windows)]
 mod winfocus;
